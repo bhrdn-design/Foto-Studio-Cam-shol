@@ -62,7 +62,7 @@
 
             <div class="flex flex-col items-center gap-3">
                 <p id="counter-text" class="text-lg font-bold">Grid: 0 / 6</p>
-                <button id="btn-capture" class="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-[0_0_0_4px_rgba(59,130,246,0.5)] active:scale-90 transition-transform">
+                <button id="btn-capture" class="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-[0_0_0_4px_rgba(59,130,246,0.5)] active:scale-90 transition-transform disabled:opacity-50 disabled:scale-100">
                     <div class="w-16 h-16 bg-blue-500 rounded-full border-2 border-white"></div>
                 </button>
                 <p id="instruction-text" class="text-xs text-gray-400 text-center leading-relaxed">Pilih mode lalu jepret.<br>Rekam 3s &rarr; Proses Rendering Cepat</p>
@@ -127,7 +127,6 @@
         let recordedChunks = [];
         let currentVideoUrl = null;
 
-        // TEMA DIPERBARUI: Mengubah 'popart' (Memphis Pop) menjadi tema 'spotify' (Spotify Green)
         const themes = [
             { id: 'wood', name: 'Rustic Vine', bg: '#C19A6B' },
             { id: 'bluepink', name: 'Y2K Vibes', bg: '#7db4e6' },
@@ -169,15 +168,37 @@
             modeManualBtn.className = "flex-1 bg-gray-800 text-gray-400 py-2 rounded-lg text-sm font-bold shadow-lg border border-gray-600 transition-colors";
         };
 
+        // PERBAIKAN: Fungsi inisialisasi kamera yang lebih tahan banting untuk mobile
         async function initCamera() {
-            if (currentStream) currentStream.getTracks().forEach(track => track.stop());
-            const constraints = { video: { facingMode: isFrontCamera ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+            btnCapture.disabled = true; // Matikan tombol saat kamera sedang dimuat
+            
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                videoElement.srcObject = null; // Bersihkan srcObject lama
+            }
+            
+            const constraints = { 
+                video: { 
+                    facingMode: isFrontCamera ? 'user' : 'environment', 
+                    width: { ideal: 1280 }, 
+                    height: { ideal: 720 } 
+                }, 
+                audio: false 
+            };
+            
             try {
                 currentStream = await navigator.mediaDevices.getUserMedia(constraints);
                 videoElement.srcObject = currentStream;
                 videoTrack = currentStream.getVideoTracks()[0];
                 videoElement.style.transform = isFrontCamera ? 'scaleX(-1)' : 'scaleX(1)';
-            } catch (err) { alert("Izin kamera diperlukan untuk menggunakan studio."); }
+                
+                // PERBAIKAN: Wajib di-play secara eksplisit untuk iOS/Safari
+                await videoElement.play().catch(e => console.warn("Auto-play dicegah, menunggu interaksi pengguna."));
+                btnCapture.disabled = false; // Aktifkan tombol kembali
+            } catch (err) { 
+                alert("Izin kamera diperlukan atau kamera sedang digunakan oleh aplikasi lain."); 
+                console.error(err);
+            }
         }
 
         function renderThemes() {
@@ -228,7 +249,7 @@
             btnDownloadPhoto.classList.remove('flex'); btnDownloadPhoto.classList.add('hidden');
             toggleVideo.className = "flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold transition-colors";
             togglePhoto.className = "flex-1 bg-transparent text-gray-400 hover:text-white py-2 rounded-lg text-sm font-bold transition-colors";
-            previewVideo.play();
+            previewVideo.play().catch(e => console.warn(e));
         };
 
         async function setTorchStatus(isOn) {
@@ -374,17 +395,14 @@
                 });
 
             } else if (id === 'spotify') {
-                // MODIFIKASI SENIOR DEV: Mengganti popart lama menjadi visual estetik dark-theme Spotify
                 ctx.fillStyle = '#121212'; ctx.fillRect(0, 0, w, h);
                 
-                // Menggambar Aksen Waveform Audio Berwarna Spotify Green di bagian bawah
                 ctx.fillStyle = '#1DB954';
                 for(let i = 0; i < w; i += 25) {
                     let waveH = 20 + Math.sin(i * 0.05) * 25 + Math.cos(i * 0.02) * 15;
                     ctx.fillRect(i, h - 110 - waveH/2, 12, waveH);
                 }
                 
-                // Atribut Ikon Player Mini Spotify di Footer Strip
                 ctx.fillStyle = '#FFFFFF';
                 ctx.font = 'bold 32px Sans-Serif';
                 ctx.fillText('⚡ Live Session Tracks', 90, h - 50);
@@ -452,7 +470,6 @@
                     ctx.beginPath(); ctx.roundRect(x, y, w, h, 20); ctx.stroke(); 
                 } else { ctx.strokeRect(x,y,w,h); }
             } else if (id === 'spotify') {
-                // MODIFIKASI SENIOR DEV: Bingkai khusus bertema Spotify Premium Card
                 ctx.strokeStyle = '#1DB954'; ctx.lineWidth = 8; ctx.strokeRect(x, y, w, h);
             } else if (id === 'cyberpunk') {
                 ctx.strokeStyle = '#0FF'; ctx.lineWidth = 5; ctx.strokeRect(x, y, w, h);
@@ -616,7 +633,6 @@
             drawVideoFrame();
             gridRecorder.start();
             
-            // MODIFIKASI SENIOR DEV: Mengubah timeout dari 3800ms menjadi 5000ms (Tepat 5 detik sesuai instruksi)
             setTimeout(() => { 
                 if(gridRecorder.state === 'recording') gridRecorder.stop(); 
                 isDrawing = false; 
@@ -639,7 +655,8 @@
             isRendering = false;
         }
 
-        document.getElementById('btn-restart').onclick = () => {
+        // PERBAIKAN: Memanggil ulang fungsi inisialisasi kamera (wake-up) pada saat restart
+        document.getElementById('btn-restart').onclick = async () => {
             photos = []; 
             videoBlobs.forEach(blob => URL.revokeObjectURL(blob)); 
             videoBlobs = [];
@@ -653,6 +670,9 @@
             document.getElementById('final-state').classList.remove('flex');
             document.getElementById('processing-state').classList.remove('hidden');
             document.getElementById('view-camera').classList.remove('hidden');
+
+            // Jalankan ulang kamera untuk mencegah status 'suspended' pada mobile browser
+            await initCamera();
         };
 
         window.onload = () => { renderThemes(); initCamera(); };
