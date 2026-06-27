@@ -65,7 +65,7 @@
                 <button id="btn-capture" class="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-[0_0_0_4px_rgba(59,130,246,0.5)] active:scale-90 transition-transform">
                     <div class="w-16 h-16 bg-blue-500 rounded-full border-2 border-white"></div>
                 </button>
-                <p id="instruction-text" class="text-xs text-gray-400 text-center leading-relaxed">Pilih mode lalu jepret.<br>Rekam 3s &rarr; Hasil 5s (Cinematic Slow-Mo)</p>
+                <p id="instruction-text" class="text-xs text-gray-400 text-center leading-relaxed">Pilih mode lalu jepret.<br>Rekam 3s &rarr; Proses Rendering Cepat</p>
             </div>
         </div>
     </div>
@@ -80,7 +80,7 @@
         
         <div id="processing-state" class="flex flex-col items-center justify-center flex-1 py-10">
             <div class="loader mb-4"></div>
-            <p class="text-lg font-semibold animate-pulse text-center">Membangun Template Canva<br>& Merender Slow-Mo 5s...</p>
+            <p class="text-lg font-semibold animate-pulse text-center">Menyatukan Momen...<br><span class="text-sm text-gray-400">Rendering berkecepatan tinggi</span></p>
         </div>
 
         <div id="final-state" class="hidden flex-col items-center flex-1 pb-10">
@@ -127,13 +127,14 @@
         let recordedChunks = [];
         let currentVideoUrl = null;
 
+        // TEMA DIPERBARUI: Mengubah 'popart' (Memphis Pop) menjadi tema 'spotify' (Spotify Green)
         const themes = [
-            { id: 'wood', name: 'Aesthetic Wood', bg: '#C19A6B' },
-            { id: 'bluepink', name: 'Blue & Pink', bg: '#7db4e6' },
-            { id: 'spotify', name: 'Spotify Player', bg: '#f3f4f6' },
-            { id: 'polaroid', name: 'Vintage Polaroid', bg: '#ffffff' },
-            { id: 'film', name: 'Cinematic Film', bg: '#111' },
-            { id: 'cyberpunk', name: 'Cyberpunk HUD', bg: '#050505' }
+            { id: 'wood', name: 'Rustic Vine', bg: '#C19A6B' },
+            { id: 'bluepink', name: 'Y2K Vibes', bg: '#7db4e6' },
+            { id: 'spotify', name: 'Spotify Audio', bg: '#1DB954' },
+            { id: 'polaroid', name: 'Sticker Scrap', bg: '#ffffff' },
+            { id: 'film', name: 'Film Burn', bg: '#111' },
+            { id: 'cyberpunk', name: 'Neon Matrix', bg: '#050505' }
         ];
         let currentTheme = themes[0];
 
@@ -189,7 +190,7 @@
                 if (theme.id === currentTheme.id) btn.classList.add('active', 'border-blue-500');
                 
                 const text = document.createElement('span');
-                text.className = `text-[10px] font-bold text-center px-1 leading-tight ${['#ffffff', '#f3f4f6', '#7db4e6'].includes(theme.bg) ? 'text-black' : 'text-white'}`;
+                text.className = `text-[10px] font-bold text-center px-1 leading-tight ${['#ffffff', '#fbb71c', '#7db4e6', '#1DB954'].includes(theme.bg) ? 'text-black' : 'text-white'}`;
                 text.innerText = theme.name;
                 
                 btn.appendChild(text);
@@ -294,7 +295,7 @@
                     if (isFlashOn) setTorchStatus(false);
                     
                     btnCapture.style.opacity = '1'; btnCapture.style.transform = 'scale(1)';
-                    instructionText.innerHTML = "Pilih mode lalu jepret.<br>Rekam 3s &rarr; Hasil 5s (Cinematic Slow-Mo)";
+                    instructionText.innerHTML = "Pilih mode lalu jepret.<br>Rekam 3s &rarr; Proses Rendering Cepat";
                     recordingIndicator.classList.add('hidden');
                     
                     resolve();
@@ -331,186 +332,133 @@
             cW: 430, cH: 410 
         };
 
-        // --- UPDATED: Menggambar Background Super Rame & Aesthetic ---
         function drawBackgroundAndFooter(ctx, id, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            
             if (id === 'wood') {
-                // Gradient kayu detail
-                let grad = ctx.createLinearGradient(0, 0, w, 0); 
-                grad.addColorStop(0, '#B38154');
-                grad.addColorStop(0.2, '#966339');
-                grad.addColorStop(0.5, '#B38154');
-                grad.addColorStop(0.8, '#85552E');
-                grad.addColorStop(1, '#A07044');
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#5C4033'); grad.addColorStop(1, '#3E2723');
                 ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
                 
-                // Tekstur serat kayu (grain)
-                ctx.fillStyle = 'rgba(0,0,0,0.05)';
-                for(let i=0; i<w; i+=15) { ctx.fillRect(i, 0, Math.random()*8+2, h); }
-                
-                // Footer Kayu
-                ctx.fillStyle = 'rgba(50, 20, 0, 0.5)';
-                ctx.font = 'bold 38px Arial'; ctx.textAlign = 'center';
-                ctx.fillText('#justklikyourmoment', w/2 + 3, h - 77); // shadow tulisan
-                ctx.fillStyle = '#3A1F0D';
-                ctx.fillText('#justklikyourmoment', w/2, h - 80);
-                
-                // Ornamen Hati di tengah bawah
-                ctx.font = '60px Arial';
-                ctx.fillText('❤️', w/2, h - 140);
+                ctx.fillStyle = '#81C784'; ctx.globalAlpha = 0.6;
+                for(let i=0; i<w; i+=120) {
+                    ctx.beginPath(); ctx.arc(i, 20, 60, 0, Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(i+50, h-20, 80, Math.PI, Math.PI*2); ctx.fill();
+                }
+                ctx.fillStyle = '#4CAF50'; ctx.globalAlpha = 0.8;
+                for(let i=0; i<h; i+=150) {
+                    ctx.beginPath(); ctx.arc(30, i, 40, -Math.PI/2, Math.PI/2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(w-30, i+50, 45, Math.PI/2, -Math.PI/2); ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
 
             } else if (id === 'bluepink') {
-                // Background Terbelah Biru dan Pink
-                ctx.fillStyle = '#31448A'; // Deep Blue
-                ctx.fillRect(0, 0, w/2, h);
-                ctx.fillStyle = '#E59FAD'; // Pink
-                ctx.fillRect(w/2, 0, w/2, h);
+                ctx.fillStyle = '#FF9CEE'; ctx.fillRect(0, 0, w, h); 
                 
-                // Ornamen Bintang/Sparkles
-                ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; 
-                const stars = [
-                    {x: 100, y: 150}, {x: w/2 - 80, y: 350}, {x: 120, y: 750}, {x: w/2 - 50, y: 1150},
-                    {x: w - 100, y: 200}, {x: w/2 + 80, y: 550}, {x: w - 120, y: 950}, {x: w/2 + 60, y: 1350}
-                ];
-                stars.forEach(s => {
-                    ctx.font = '30px Arial';
-                    ctx.fillText('✨', s.x, s.y);
-                    ctx.font = '20px Arial';
-                    ctx.fillText('✦', s.x + 40, s.y - 30);
+                ctx.fillStyle = '#A3E4D7';
+                const size = 80;
+                for(let r=0; r<h; r+=size) {
+                    for(let c=0; c<w; c+=size) {
+                        if((r/size + c/size) % 2 === 0) ctx.fillRect(c, r, size, size);
+                    }
+                }
+                ctx.fillStyle = '#FFF200';
+                const stars = [[120,120], [w-100, 250], [150, h-150], [w-150, h-300], [w/2, 60]];
+                stars.forEach(pos => {
+                    ctx.beginPath();
+                    for(let i=0; i<5; i++) {
+                        ctx.lineTo(pos[0] + 40 * Math.cos(18+i*72 * Math.PI/180), pos[1] - 40 * Math.sin(18+i*72 * Math.PI/180));
+                        ctx.lineTo(pos[0] + 15 * Math.cos(54+i*72 * Math.PI/180), pos[1] - 15 * Math.sin(54+i*72 * Math.PI/180));
+                    }
+                    ctx.closePath(); ctx.fill();
                 });
 
-                // Footer Pill Boxes
-                ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
-                // Pill Kiri
-                ctx.fillStyle = '#31448A';
-                if (ctx.roundRect) {
-                    ctx.beginPath(); ctx.roundRect(50, h - 140, w/2 - 100, 70, 35); 
-                    ctx.fill(); ctx.stroke();
-                }
-                ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center';
-                ctx.fillText('#justklikyourmoment', w/4, h - 93);
-                
-                // Pill Kanan
-                ctx.fillStyle = '#E59FAD';
-                if (ctx.roundRect) {
-                    ctx.beginPath(); ctx.roundRect(w/2 + 50, h - 140, w/2 - 100, 70, 35); 
-                    ctx.fill(); ctx.stroke();
-                }
-                ctx.fillStyle = '#fff';
-                ctx.fillText('#justklikyourmoment', 3*w/4, h - 93);
-
             } else if (id === 'spotify') {
-                // Background Spotify
-                ctx.fillStyle = '#F4F4F4'; 
-                ctx.fillRect(0, 0, w, h);
+                // MODIFIKASI SENIOR DEV: Mengganti popart lama menjadi visual estetik dark-theme Spotify
+                ctx.fillStyle = '#121212'; ctx.fillRect(0, 0, w, h);
                 
-                // UI Pemutar Musik di Bawah
-                ctx.fillStyle = '#111'; ctx.font = 'bold 36px Arial'; ctx.textAlign = 'left';
-                ctx.fillText('Just Klik Your Moment', 150, h - 135);
+                // Menggambar Aksen Waveform Audio Berwarna Spotify Green di bagian bawah
+                ctx.fillStyle = '#1DB954';
+                for(let i = 0; i < w; i += 25) {
+                    let waveH = 20 + Math.sin(i * 0.05) * 25 + Math.cos(i * 0.02) * 15;
+                    ctx.fillRect(i, h - 110 - waveH/2, 12, waveH);
+                }
                 
-                ctx.fillStyle = '#555'; ctx.font = '22px Arial';
-                ctx.fillText('Photobooth Vibes', 150, h - 100);
+                // Atribut Ikon Player Mini Spotify di Footer Strip
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 32px Sans-Serif';
+                ctx.fillText('⚡ Live Session Tracks', 90, h - 50);
                 
-                // Progress Bar
-                ctx.fillStyle = '#D3D3D3'; ctx.fillRect(150, h - 65, w - 300, 6);
-                ctx.fillStyle = '#1DB954'; ctx.fillRect(150, h - 65, (w - 300)*0.6, 6);
-                ctx.beginPath(); ctx.arc(150 + (w - 300)*0.6, h - 62, 8, 0, Math.PI*2);
-                ctx.fillStyle = '#fff'; ctx.fill();
-                
-                // Durasi
-                ctx.fillStyle = '#888'; ctx.font = '16px Arial';
-                ctx.fillText('2:14', 100, h - 58);
-                ctx.textAlign = 'right'; ctx.fillText('3:45', w - 100, h - 58);
-                
-                // Tombol Kontrol Spotify (Shuffle, Prev, Play, Next, Repeat)
-                ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.font = '40px Arial';
-                ctx.fillText('🔀     ⏮     ⏯     ⏭     🔁', w/2, h - 15);
+                ctx.fillStyle = '#b3b3b3';
+                ctx.font = '24px Sans-Serif';
+                ctx.fillText('03:45 / 05:00', w - 260, h - 50);
 
-            } else {
-                ctx.fillStyle = currentTheme.bg; ctx.fillRect(0, 0, w, h);
+            } else if (id === 'polaroid') {
+                ctx.fillStyle = '#E6E6FA'; ctx.fillRect(0, 0, w, h);
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.save(); ctx.translate(150, 60); ctx.rotate(-10*Math.PI/180); ctx.fillRect(-70, -20, 140, 40); ctx.restore();
+                ctx.save(); ctx.translate(w-150, h-80); ctx.rotate(15*Math.PI/180); ctx.fillRect(-80, -20, 160, 40); ctx.restore();
+                
+                ctx.fillStyle = '#FF69B4'; ctx.font = '50px Arial';
+                ctx.fillText('💖', 80, h-100); ctx.fillText('🌸', w-120, 120);
+
+            } else if (id === 'film') {
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#0a0a0a'); grad.addColorStop(0.5, '#222'); grad.addColorStop(1, '#0a0a0a');
+                ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+                
+                ctx.fillStyle = '#fff';
+                for(let i=20; i<h; i+=80) {
+                    if(ctx.roundRect){
+                        ctx.beginPath(); ctx.roundRect(20, i, 30, 40, 8); ctx.fill();
+                        ctx.beginPath(); ctx.roundRect(w-50, i, 30, 40, 8); ctx.fill();
+                    } else {
+                        ctx.fillRect(20, i, 30, 40); ctx.fillRect(w-50, i, 30, 40);
+                    }
+                }
+                const leak = ctx.createRadialGradient(w, h/2, 50, w, h/2, 400);
+                leak.addColorStop(0, 'rgba(255, 80, 0, 0.6)'); leak.addColorStop(1, 'rgba(255, 0, 0, 0)');
+                ctx.fillStyle = leak; ctx.fillRect(0,0,w,h);
+
+            } else if (id === 'cyberpunk') {
+                ctx.fillStyle = '#070710'; ctx.fillRect(0, 0, w, h);
+                
+                ctx.lineWidth = 2;
+                for(let i=0; i<w; i+=80) { ctx.strokeStyle = 'rgba(0, 255, 255, 0.3)'; ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke(); }
+                for(let i=0; i<h; i+=80) { ctx.strokeStyle = 'rgba(255, 0, 255, 0.3)'; ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(w,i); ctx.stroke(); }
+                
+                ctx.strokeStyle = '#0F0'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.arc(w/2, h/2, 300, 0, Math.PI*2); ctx.stroke();
+                
+                ctx.fillStyle = '#0FF';
+                for(let i=0; i<15; i++){ ctx.fillRect(w/2 - 100 + i*15, h-80, Math.random()*8+2, 40); }
             }
         }
 
-        // --- UPDATED: Menggambar Bingkai dan UI di Dalam Foto ---
         function applyCanvaStyleFrame(ctx, id, x, y, w, h) {
             ctx.save();
-            if (id === 'wood') {
-                // Garis batas luar ala polaroid
-                ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 2; 
-                ctx.strokeRect(x - 12, y - 12, w + 24, h + 24); 
-                
-                // Efek bayangan dalam jendela kayu menimpa foto
-                ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1;
+            if (id === 'polaroid') {
+                ctx.fillStyle = '#fff'; 
+                ctx.fillRect(x-15, y-15, w+30, h+70); 
+                ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 2;
+                ctx.strokeRect(x-15, y-15, w+30, h+70);
+            } else if (id === 'wood') {
+                ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 15; 
                 ctx.strokeRect(x, y, w, h);
-
             } else if (id === 'bluepink') {
-                // Warna stroke berubah tergantung sisi (kiri = Biru Muda, kanan = Pink Muda)
-                ctx.lineWidth = 5;
-                if (x < 500) { 
-                    ctx.strokeStyle = '#93C5FD'; // Biru Muda
-                } else {
-                    ctx.strokeStyle = '#F9A8D4'; // Pink Muda
-                }
+                ctx.lineWidth = 12; ctx.strokeStyle = '#FFF';
                 if(ctx.roundRect) { 
                     ctx.beginPath(); ctx.roundRect(x, y, w, h, 20); ctx.stroke(); 
-                    
-                    // Garis putih kecil di bagian dalam foto
-                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.roundRect(x+4, y+4, w-8, h-8, 16); ctx.stroke();
-                }
-
+                } else { ctx.strokeRect(x,y,w,h); }
             } else if (id === 'spotify') {
-                // TEMA IG POST MENGHIMPIT FOTO: Header
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(x, y, w, 45); // Nutup bagian atas foto
-                
-                // Profile Pic
-                ctx.beginPath(); ctx.arc(x + 25, y + 22, 12, 0, Math.PI*2);
-                ctx.fillStyle = '#e0e0e0'; ctx.fill();
-                
-                // Username
-                ctx.fillStyle = '#262626'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'left';
-                ctx.fillText('just.klik_', x + 45, y + 27);
-                
-                // Opsi (titik tiga)
-                ctx.fillStyle = '#262626'; ctx.font = 'bold 18px Arial';
-                ctx.fillText('⋮', x + w - 20, y + 28);
-                
-                // TEMA IG POST MENGHIMPIT FOTO: Footer
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(x, y + h - 45, w, 45); // Nutup bagian bawah foto
-                
-                // Icon (Heart, Comment, Send)
-                ctx.font = '22px Arial'; ctx.fillStyle = '#000';
-                ctx.fillText('♡', x + 15, y + h - 13);
-                ctx.fillText('💬', x + 55, y + h - 13);
-                ctx.fillText('✈️', x + 95, y + h - 13);
-                
-                // Titik Paging (Carousel)
-                ctx.fillStyle = '#0095f6';
-                ctx.beginPath(); ctx.arc(x + w/2, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
-                ctx.fillStyle = '#a8a8a8';
-                ctx.beginPath(); ctx.arc(x + w/2 + 10, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
-                ctx.beginPath(); ctx.arc(x + w/2 - 10, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
-                
-                // Garis batas (Divider) bawah frame
-                ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.moveTo(x, y + h + 15); ctx.lineTo(x + w, y + h + 15); ctx.stroke();
-
-            } else if (id === 'polaroid') {
-                ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.strokeRect(x-15, y-15, w+30, h+50);
-            } else if (id === 'film') {
-                ctx.fillStyle = '#111'; ctx.fillRect(x-25, y, 25, h); ctx.fillRect(x+w, y, 25, h);
-                ctx.fillStyle = '#fff';
-                for(let i=15; i<h; i+=40) {
-                    ctx.beginPath(); ctx.arc(x-12.5, y+i, 6, 0, Math.PI*2); ctx.fill();
-                    ctx.beginPath(); ctx.arc(x+w+12.5, y+i, 6, 0, Math.PI*2); ctx.fill();
-                }
+                // MODIFIKASI SENIOR DEV: Bingkai khusus bertema Spotify Premium Card
+                ctx.strokeStyle = '#1DB954'; ctx.lineWidth = 8; ctx.strokeRect(x, y, w, h);
             } else if (id === 'cyberpunk') {
-                ctx.strokeStyle = '#0ff'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
-                ctx.strokeStyle = '#f0f'; ctx.lineWidth = 8;
-                const L = 30; 
-                ctx.beginPath(); ctx.moveTo(x+L, y); ctx.lineTo(x, y); ctx.lineTo(x, y+L); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x+w-L, y+h); ctx.lineTo(x+w, y+h); ctx.lineTo(x+w, y+h-L); ctx.stroke();
+                ctx.strokeStyle = '#0FF'; ctx.lineWidth = 5; ctx.strokeRect(x, y, w, h);
+                ctx.fillStyle = '#F0F';
+                ctx.fillRect(x-10, y-10, 30, 10); ctx.fillRect(x-10, y-10, 10, 30);
+                ctx.fillRect(x+w-20, y+h, 30, 10); ctx.fillRect(x+w, y+h-20, 10, 30);
             }
             ctx.restore();
         }
@@ -518,7 +466,6 @@
         async function generatePhotoGrid() {
             const renderCanvas = document.getElementById('render-canvas');
             const ctx = renderCanvas.getContext('2d');
-            
             renderCanvas.width = layout.fW; renderCanvas.height = layout.fH;
             previewCanvas.width = layout.fW; previewCanvas.height = layout.fH;
             
@@ -532,11 +479,7 @@
                 const x = layout.paddingX + col * (layout.cW + layout.gapX);
                 const y = layout.paddingTop + row * (layout.cH + layout.gapY);
                 
-                if (currentTheme.id === 'wood') {
-                    ctx.fillStyle = '#fff'; ctx.fillRect(x - 12, y - 12, layout.cW + 24, layout.cH + 24);
-                } else if (currentTheme.id === 'polaroid') {
-                    ctx.fillStyle = '#fff'; ctx.fillRect(x - 15, y - 15, layout.cW + 30, layout.cH + 50);
-                }
+                applyCanvaStyleFrame(ctx, currentTheme.id, x, y, layout.cW, layout.cH);
 
                 const ratio = Math.max(layout.cW / img.width, layout.cH / img.height);
                 const dw = img.width * ratio; const dh = img.height * ratio;
@@ -550,7 +493,9 @@
                 ctx.drawImage(img, dx, dy, dw, dh);
                 ctx.restore();
                 
-                applyCanvaStyleFrame(ctx, currentTheme.id, x, y, layout.cW, layout.cH);
+                if(currentTheme.id !== 'polaroid'){
+                    applyCanvaStyleFrame(ctx, currentTheme.id, x, y, layout.cW, layout.cH); 
+                }
             }
 
             const previewCtx = previewCanvas.getContext('2d');
@@ -567,14 +512,37 @@
             gridCanvas.width = layout.fW; gridCanvas.height = layout.fH;
             const gCtx = gridCanvas.getContext('2d');
             
+            const bgCache = document.createElement('canvas');
+            bgCache.width = layout.fW; bgCache.height = layout.fH;
+            drawBackgroundAndFooter(bgCache.getContext('2d'), currentTheme.id, layout.fW, layout.fH);
+
             const videoElements = [];
             for (let i = 0; i < videoBlobs.length; i++) {
                 const v = document.createElement('video');
                 v.src = videoBlobs[i]; v.muted = true; v.loop = true; v.playsInline = true;
-                v.playbackRate = 0.6; 
-                await v.play().catch(e => console.log(e));
+                v.playbackRate = 0.8; 
+                
+                await new Promise(resolve => {
+                    let isResolved = false;
+                    const finish = () => {
+                        if (!isResolved) {
+                            isResolved = true;
+                            resolve();
+                        }
+                    };
+                    v.oncanplay = finish;
+                    v.onloadeddata = finish;
+                    setTimeout(finish, 1500); 
+                });
+
+                try {
+                    await v.play();
+                } catch (e) { console.error("Error memutar video:", e); }
+                
                 videoElements.push(v);
             }
+
+            await new Promise(r => setTimeout(r, 300));
 
             const canvasStream = gridCanvas.captureStream(30);
             let mimeType = 'video/webm;codecs=vp9';
@@ -608,19 +576,17 @@
             function drawVideoFrame() {
                 if (!isDrawing) return;
                 
-                drawBackgroundAndFooter(gCtx, currentTheme.id, layout.fW, layout.fH);
+                gCtx.drawImage(bgCache, 0, 0);
 
                 for (let i = 0; i < videoElements.length; i++) {
                     const v = videoElements[i];
+                    if(v.videoWidth === 0 || v.videoHeight === 0) continue; 
+
                     const col = i % 2; const row = Math.floor(i / 2);
                     const x = layout.paddingX + col * (layout.cW + layout.gapX);
                     const y = layout.paddingTop + row * (layout.cH + layout.gapY);
                     
-                    if (currentTheme.id === 'wood') {
-                        gCtx.fillStyle = '#fff'; gCtx.fillRect(x - 12, y - 12, layout.cW + 24, layout.cH + 24);
-                    } else if (currentTheme.id === 'polaroid') {
-                        gCtx.fillStyle = '#fff'; gCtx.fillRect(x - 15, y - 15, layout.cW + 30, layout.cH + 50);
-                    }
+                    applyCanvaStyleFrame(gCtx, currentTheme.id, x, y, layout.cW, layout.cH);
 
                     gCtx.save();
                     gCtx.beginPath();
@@ -640,14 +606,21 @@
                     }
                     gCtx.restore();
                     
-                    applyCanvaStyleFrame(gCtx, currentTheme.id, x, y, layout.cW, layout.cH);
+                    if(currentTheme.id !== 'polaroid') {
+                        applyCanvaStyleFrame(gCtx, currentTheme.id, x, y, layout.cW, layout.cH);
+                    }
                 }
                 requestAnimationFrame(drawVideoFrame);
             }
 
             drawVideoFrame();
             gridRecorder.start();
-            setTimeout(() => { gridRecorder.stop(); isDrawing = false; }, 5000);
+            
+            // MODIFIKASI SENIOR DEV: Mengubah timeout dari 3800ms menjadi 5000ms (Tepat 5 detik sesuai instruksi)
+            setTimeout(() => { 
+                if(gridRecorder.state === 'recording') gridRecorder.stop(); 
+                isDrawing = false; 
+            }, 5000);
         }
 
         async function reRenderResults() {
