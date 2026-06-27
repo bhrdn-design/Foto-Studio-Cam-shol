@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Mobile Photo Booth Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #111827; color: white; overflow-x: hidden; touch-action: manipulation; }
+        #camera-container { position: relative; width: 100%; height: 55vh; background: #000; overflow: hidden; border-radius: 0 0 24px 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        
+        #camera-feed { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+        
+        .flash-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: white; opacity: 0; pointer-events: none; transition: opacity 0.2s ease-out; z-index: 50; }
+        .flash-active { opacity: 1 !important; }
+        
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .countdown-anim { animation: popIn 0.8s ease-out forwards; }
+        #countdown-display { text-shadow: 0 4px 15px rgba(0,0,0,0.8); }
+
+        .theme-btn.active { border-color: #3b82f6; transform: scale(1.05); box-shadow: 0 0 15px rgba(59,130,246,0.5); }
+        .loader { border: 4px solid #374151; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        #theme-selector::-webkit-scrollbar { display: none; }
+        #theme-selector { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <div id="view-camera" class="flex-1 flex flex-col w-full h-full">
+        <div class="absolute top-0 w-full p-4 flex justify-between items-center z-10 bg-gradient-to-b from-black/80 to-transparent">
+            <h1 class="text-xl font-bold tracking-wider">STUDIO<span class="text-blue-500">PRO</span></h1>
+            <div class="flex gap-4">
+                <button id="btn-flash" class="text-white bg-gray-800/60 p-3 rounded-full backdrop-blur-md"><i class="fas fa-bolt"></i></button>
+                <button id="btn-switch" class="text-white bg-gray-800/60 p-3 rounded-full backdrop-blur-md"><i class="fas fa-camera-rotate"></i></button>
+            </div>
+        </div>
+
+        <div id="camera-container">
+            <video id="camera-feed" autoplay playsinline muted></video>
+            <div class="flash-overlay" id="flash-effect"></div>
+            
+            <div id="countdown-display" class="hidden absolute inset-0 flex items-center justify-center text-[150px] font-extrabold text-white z-40 drop-shadow-2xl"></div>
+            
+            <div id="recording-indicator" class="hidden absolute top-20 left-1/2 transform -translate-x-1/2 bg-red-600 text-white px-5 py-2 rounded-full text-sm font-bold flex items-center gap-3 shadow-lg z-20">
+                <div class="w-2.5 h-2.5 bg-white rounded-full animate-pulse"></div>
+                Action! (3s)
+            </div>
+        </div>
+
+        <div class="flex-1 p-4 flex flex-col justify-center gap-8 overflow-y-auto">
+            <div class="flex justify-center gap-3 w-full max-w-sm mx-auto mb-2 mt-4">
+                <button id="mode-manual" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold shadow-lg border border-blue-400 transition-colors">Manual Shot</button>
+                <button id="mode-auto" class="flex-1 bg-gray-800 text-gray-400 py-2 rounded-lg text-sm font-bold shadow-lg border border-gray-600 transition-colors">Auto (Timer)</button>
+            </div>
+
+            <div class="flex flex-col items-center gap-3">
+                <p id="counter-text" class="text-lg font-bold">Grid: 0 / 6</p>
+                <button id="btn-capture" class="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-[0_0_0_4px_rgba(59,130,246,0.5)] active:scale-90 transition-transform">
+                    <div class="w-16 h-16 bg-blue-500 rounded-full border-2 border-white"></div>
+                </button>
+                <p id="instruction-text" class="text-xs text-gray-400 text-center leading-relaxed">Pilih mode lalu jepret.<br>Rekam 3s &rarr; Hasil 5s (Cinematic Slow-Mo)</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-result" class="hidden flex-1 flex flex-col w-full h-full p-5 bg-gray-900 overflow-y-auto">
+        <h2 class="text-2xl font-bold text-center mb-4 mt-2">Hasil Studio</h2>
+        
+        <div id="theme-container" class="w-full max-w-sm mx-auto mb-2 transition-opacity duration-300">
+            <h3 class="text-sm font-bold text-gray-400 mb-3 px-1">Pilih Bingkai:</h3>
+            <div class="flex overflow-x-auto gap-3 pb-3 snap-x" id="theme-selector"></div>
+        </div>
+        
+        <div id="processing-state" class="flex flex-col items-center justify-center flex-1 py-10">
+            <div class="loader mb-4"></div>
+            <p class="text-lg font-semibold animate-pulse text-center">Membangun Template Canva<br>& Merender Slow-Mo 5s...</p>
+        </div>
+
+        <div id="final-state" class="hidden flex-col items-center flex-1 pb-10">
+            <div class="flex gap-2 mb-4 w-full max-w-sm bg-gray-800 p-1 rounded-xl mt-2">
+                <button id="toggle-photo" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold transition-colors">Lihat Foto</button>
+                <button id="toggle-video" class="flex-1 bg-transparent text-gray-400 hover:text-white py-2 rounded-lg text-sm font-bold transition-colors">Lihat Live Video</button>
+            </div>
+
+            <canvas id="preview-canvas" style="aspect-ratio: 2/3;" class="w-full max-w-sm bg-black rounded-xl shadow-2xl mb-6 object-contain border-4 border-gray-800"></canvas>
+            <video id="preview-video" style="aspect-ratio: 2/3;" class="hidden w-full max-w-sm bg-black rounded-xl shadow-2xl mb-6 object-contain border-4 border-gray-800" autoplay loop muted playsinline></video>
+            
+            <div class="w-full max-w-sm flex flex-col gap-3">
+                <button id="btn-download-photo" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg flex justify-center items-center gap-2">
+                    <i class="fas fa-image"></i> Simpan Strip Foto
+                </button>
+                <button id="btn-download-video" class="hidden w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl shadow-lg justify-center items-center gap-2">
+                    <i class="fas fa-video"></i> Simpan Video Slow-Mo
+                </button>
+                <button id="btn-restart" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-3.5 rounded-xl shadow-lg mt-3">
+                    <i class="fas fa-rotate-right"></i> Mulai Sesi Baru
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="render-canvas" style="display:none;"></canvas>
+
+    <script>
+        let currentStream = null;
+        let videoTrack = null;
+        let isFrontCamera = true;
+        let isFlashOn = false;
+        let isRecording = false;
+        let isAutoMode = false;
+        let isProcessingCapture = false;
+        let isRendering = false; 
+        
+        let photos = [];
+        let videoBlobs = [];
+        let currentPhotoIndex = 0;
+        const maxPhotos = 6;
+        
+        let mediaRecorder;
+        let recordedChunks = [];
+        let currentVideoUrl = null;
+
+        const themes = [
+            { id: 'wood', name: 'Aesthetic Wood', bg: '#C19A6B' },
+            { id: 'bluepink', name: 'Blue & Pink', bg: '#7db4e6' },
+            { id: 'spotify', name: 'Spotify Player', bg: '#f3f4f6' },
+            { id: 'polaroid', name: 'Vintage Polaroid', bg: '#ffffff' },
+            { id: 'film', name: 'Cinematic Film', bg: '#111' },
+            { id: 'cyberpunk', name: 'Cyberpunk HUD', bg: '#050505' }
+        ];
+        let currentTheme = themes[0];
+
+        const videoElement = document.getElementById('camera-feed');
+        const flashEffect = document.getElementById('flash-effect');
+        const btnCapture = document.getElementById('btn-capture');
+        const counterText = document.getElementById('counter-text');
+        const instructionText = document.getElementById('instruction-text');
+        const recordingIndicator = document.getElementById('recording-indicator');
+        const countdownDisplay = document.getElementById('countdown-display');
+        const previewCanvas = document.getElementById('preview-canvas');
+        const previewVideo = document.getElementById('preview-video');
+        
+        const togglePhoto = document.getElementById('toggle-photo');
+        const toggleVideo = document.getElementById('toggle-video');
+        const btnDownloadPhoto = document.getElementById('btn-download-photo');
+        const btnDownloadVideo = document.getElementById('btn-download-video');
+        
+        const modeManualBtn = document.getElementById('mode-manual');
+        const modeAutoBtn = document.getElementById('mode-auto');
+        const themeContainer = document.getElementById('theme-container');
+
+        modeManualBtn.onclick = () => {
+            isAutoMode = false;
+            modeManualBtn.className = "flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold shadow-lg border border-blue-400 transition-colors";
+            modeAutoBtn.className = "flex-1 bg-gray-800 text-gray-400 py-2 rounded-lg text-sm font-bold shadow-lg border border-gray-600 transition-colors";
+        };
+
+        modeAutoBtn.onclick = () => {
+            isAutoMode = true;
+            modeAutoBtn.className = "flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold shadow-lg border border-blue-400 transition-colors";
+            modeManualBtn.className = "flex-1 bg-gray-800 text-gray-400 py-2 rounded-lg text-sm font-bold shadow-lg border border-gray-600 transition-colors";
+        };
+
+        async function initCamera() {
+            if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+            const constraints = { video: { facingMode: isFrontCamera ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                videoElement.srcObject = currentStream;
+                videoTrack = currentStream.getVideoTracks()[0];
+                videoElement.style.transform = isFrontCamera ? 'scaleX(-1)' : 'scaleX(1)';
+            } catch (err) { alert("Izin kamera diperlukan untuk menggunakan studio."); }
+        }
+
+        function renderThemes() {
+            const container = document.getElementById('theme-selector');
+            container.innerHTML = '';
+            themes.forEach(theme => {
+                const btn = document.createElement('div');
+                btn.className = `theme-btn snap-center flex-shrink-0 w-24 h-20 rounded-xl flex flex-col items-center justify-center cursor-pointer border-2 border-gray-600 transition-all shadow-md`;
+                btn.style.backgroundColor = theme.bg;
+                if (theme.id === currentTheme.id) btn.classList.add('active', 'border-blue-500');
+                
+                const text = document.createElement('span');
+                text.className = `text-[10px] font-bold text-center px-1 leading-tight ${['#ffffff', '#f3f4f6', '#7db4e6'].includes(theme.bg) ? 'text-black' : 'text-white'}`;
+                text.innerText = theme.name;
+                
+                btn.appendChild(text);
+                btn.onclick = async () => { 
+                    if (isRendering || currentTheme.id === theme.id) return;
+                    currentTheme = theme; 
+                    renderThemes(); 
+                    if (photos.length >= maxPhotos) {
+                        await reRenderResults();
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        document.getElementById('btn-switch').onclick = () => { isFrontCamera = !isFrontCamera; initCamera(); };
+        
+        document.getElementById('btn-flash').onclick = (e) => {
+            isFlashOn = !isFlashOn;
+            e.currentTarget.classList.toggle('text-yellow-400');
+            e.currentTarget.classList.toggle('text-white');
+        };
+
+        togglePhoto.onclick = () => {
+            previewCanvas.classList.remove('hidden'); previewVideo.classList.add('hidden');
+            btnDownloadPhoto.classList.remove('hidden'); btnDownloadPhoto.classList.add('flex');
+            btnDownloadVideo.classList.remove('flex'); btnDownloadVideo.classList.add('hidden');
+            togglePhoto.className = "flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold transition-colors";
+            toggleVideo.className = "flex-1 bg-transparent text-gray-400 hover:text-white py-2 rounded-lg text-sm font-bold transition-colors";
+        };
+
+        toggleVideo.onclick = () => {
+            previewVideo.classList.remove('hidden'); previewCanvas.classList.add('hidden');
+            btnDownloadVideo.classList.remove('hidden'); btnDownloadVideo.classList.add('flex');
+            btnDownloadPhoto.classList.remove('flex'); btnDownloadPhoto.classList.add('hidden');
+            toggleVideo.className = "flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold transition-colors";
+            togglePhoto.className = "flex-1 bg-transparent text-gray-400 hover:text-white py-2 rounded-lg text-sm font-bold transition-colors";
+            previewVideo.play();
+        };
+
+        async function setTorchStatus(isOn) {
+            if (videoTrack) {
+                try {
+                    const capabilities = videoTrack.getCapabilities();
+                    if (capabilities.torch) { await videoTrack.applyConstraints({ advanced: [{ torch: isOn }] }); }
+                } catch (e) {}
+            }
+        }
+
+        async function runCountdown() {
+            countdownDisplay.classList.remove('hidden');
+            for (let i = 3; i > 0; i--) {
+                countdownDisplay.innerText = i;
+                countdownDisplay.classList.remove('countdown-anim');
+                void countdownDisplay.offsetWidth;
+                countdownDisplay.classList.add('countdown-anim');
+                await new Promise(r => setTimeout(r, 1000));
+            }
+            countdownDisplay.classList.add('hidden');
+        }
+
+        async function captureSingleLogic() {
+            await runCountdown();
+            
+            isRecording = true;
+            btnCapture.style.opacity = '0.5';
+            btnCapture.style.transform = 'scale(0.9)';
+            instructionText.innerHTML = "<span class='text-red-400 font-bold'>Tahan Pose! Merekam Action...</span>";
+            
+            if (isFlashOn) {
+                setTorchStatus(true);
+                flashEffect.classList.add('flash-active');
+                setTimeout(() => flashEffect.classList.remove('flash-active'), 200);
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = videoElement.videoWidth; tempCanvas.height = videoElement.videoHeight;
+            const ctx = tempCanvas.getContext('2d');
+            
+            if (isFrontCamera) { ctx.translate(tempCanvas.width, 0); ctx.scale(-1, 1); }
+            ctx.drawImage(videoElement, 0, 0, tempCanvas.width, tempCanvas.height);
+            photos.push(tempCanvas.toDataURL('image/jpeg', 0.9));
+
+            currentPhotoIndex++;
+            counterText.innerText = `Grid: ${currentPhotoIndex} / ${maxPhotos}`;
+            recordingIndicator.classList.remove('hidden');
+
+            recordedChunks = [];
+            let mimeType = 'video/webm;codecs=vp9';
+            if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8';
+            if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/mp4';
+            
+            mediaRecorder = new MediaRecorder(currentStream, { mimeType: mimeType });
+            mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+
+            return new Promise(resolve => {
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, { type: mimeType });
+                    videoBlobs.push(URL.createObjectURL(blob));
+                    
+                    isRecording = false;
+                    if (isFlashOn) setTorchStatus(false);
+                    
+                    btnCapture.style.opacity = '1'; btnCapture.style.transform = 'scale(1)';
+                    instructionText.innerHTML = "Pilih mode lalu jepret.<br>Rekam 3s &rarr; Hasil 5s (Cinematic Slow-Mo)";
+                    recordingIndicator.classList.add('hidden');
+                    
+                    resolve();
+                };
+                mediaRecorder.start();
+                setTimeout(() => { if(mediaRecorder.state === 'recording') mediaRecorder.stop(); }, 3000); 
+            });
+        }
+
+        btnCapture.onclick = async () => {
+            if (isProcessingCapture || currentPhotoIndex >= maxPhotos) return;
+            isProcessingCapture = true;
+            
+            if (isAutoMode) {
+                while (currentPhotoIndex < maxPhotos) {
+                    await captureSingleLogic();
+                }
+            } else {
+                await captureSingleLogic();
+            }
+            
+            isProcessingCapture = false;
+            if (currentPhotoIndex >= maxPhotos) {
+                document.getElementById('view-camera').classList.add('hidden');
+                document.getElementById('view-result').classList.remove('hidden');
+                reRenderResults();
+            }
+        };
+
+        const layout = {
+            fW: 1080, fH: 1620, 
+            paddingX: 90, paddingTop: 100, paddingBottom: 210,
+            gapX: 40, gapY: 40,
+            cW: 430, cH: 410 
+        };
+
+        // --- UPDATED: Menggambar Background Super Rame & Aesthetic ---
+        function drawBackgroundAndFooter(ctx, id, w, h) {
+            if (id === 'wood') {
+                // Gradient kayu detail
+                let grad = ctx.createLinearGradient(0, 0, w, 0); 
+                grad.addColorStop(0, '#B38154');
+                grad.addColorStop(0.2, '#966339');
+                grad.addColorStop(0.5, '#B38154');
+                grad.addColorStop(0.8, '#85552E');
+                grad.addColorStop(1, '#A07044');
+                ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+                
+                // Tekstur serat kayu (grain)
+                ctx.fillStyle = 'rgba(0,0,0,0.05)';
+                for(let i=0; i<w; i+=15) { ctx.fillRect(i, 0, Math.random()*8+2, h); }
+                
+                // Footer Kayu
+                ctx.fillStyle = 'rgba(50, 20, 0, 0.5)';
+                ctx.font = 'bold 38px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('#justklikyourmoment', w/2 + 3, h - 77); // shadow tulisan
+                ctx.fillStyle = '#3A1F0D';
+                ctx.fillText('#justklikyourmoment', w/2, h - 80);
+                
+                // Ornamen Hati di tengah bawah
+                ctx.font = '60px Arial';
+                ctx.fillText('❤️', w/2, h - 140);
+
+            } else if (id === 'bluepink') {
+                // Background Terbelah Biru dan Pink
+                ctx.fillStyle = '#31448A'; // Deep Blue
+                ctx.fillRect(0, 0, w/2, h);
+                ctx.fillStyle = '#E59FAD'; // Pink
+                ctx.fillRect(w/2, 0, w/2, h);
+                
+                // Ornamen Bintang/Sparkles
+                ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; 
+                const stars = [
+                    {x: 100, y: 150}, {x: w/2 - 80, y: 350}, {x: 120, y: 750}, {x: w/2 - 50, y: 1150},
+                    {x: w - 100, y: 200}, {x: w/2 + 80, y: 550}, {x: w - 120, y: 950}, {x: w/2 + 60, y: 1350}
+                ];
+                stars.forEach(s => {
+                    ctx.font = '30px Arial';
+                    ctx.fillText('✨', s.x, s.y);
+                    ctx.font = '20px Arial';
+                    ctx.fillText('✦', s.x + 40, s.y - 30);
+                });
+
+                // Footer Pill Boxes
+                ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+                // Pill Kiri
+                ctx.fillStyle = '#31448A';
+                if (ctx.roundRect) {
+                    ctx.beginPath(); ctx.roundRect(50, h - 140, w/2 - 100, 70, 35); 
+                    ctx.fill(); ctx.stroke();
+                }
+                ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('#justklikyourmoment', w/4, h - 93);
+                
+                // Pill Kanan
+                ctx.fillStyle = '#E59FAD';
+                if (ctx.roundRect) {
+                    ctx.beginPath(); ctx.roundRect(w/2 + 50, h - 140, w/2 - 100, 70, 35); 
+                    ctx.fill(); ctx.stroke();
+                }
+                ctx.fillStyle = '#fff';
+                ctx.fillText('#justklikyourmoment', 3*w/4, h - 93);
+
+            } else if (id === 'spotify') {
+                // Background Spotify
+                ctx.fillStyle = '#F4F4F4'; 
+                ctx.fillRect(0, 0, w, h);
+                
+                // UI Pemutar Musik di Bawah
+                ctx.fillStyle = '#111'; ctx.font = 'bold 36px Arial'; ctx.textAlign = 'left';
+                ctx.fillText('Just Klik Your Moment', 150, h - 135);
+                
+                ctx.fillStyle = '#555'; ctx.font = '22px Arial';
+                ctx.fillText('Photobooth Vibes', 150, h - 100);
+                
+                // Progress Bar
+                ctx.fillStyle = '#D3D3D3'; ctx.fillRect(150, h - 65, w - 300, 6);
+                ctx.fillStyle = '#1DB954'; ctx.fillRect(150, h - 65, (w - 300)*0.6, 6);
+                ctx.beginPath(); ctx.arc(150 + (w - 300)*0.6, h - 62, 8, 0, Math.PI*2);
+                ctx.fillStyle = '#fff'; ctx.fill();
+                
+                // Durasi
+                ctx.fillStyle = '#888'; ctx.font = '16px Arial';
+                ctx.fillText('2:14', 100, h - 58);
+                ctx.textAlign = 'right'; ctx.fillText('3:45', w - 100, h - 58);
+                
+                // Tombol Kontrol Spotify (Shuffle, Prev, Play, Next, Repeat)
+                ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.font = '40px Arial';
+                ctx.fillText('🔀     ⏮     ⏯     ⏭     🔁', w/2, h - 15);
+
+            } else {
+                ctx.fillStyle = currentTheme.bg; ctx.fillRect(0, 0, w, h);
+            }
+        }
+
+        // --- UPDATED: Menggambar Bingkai dan UI di Dalam Foto ---
+        function applyCanvaStyleFrame(ctx, id, x, y, w, h) {
+            ctx.save();
+            if (id === 'wood') {
+                // Garis batas luar ala polaroid
+                ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 2; 
+                ctx.strokeRect(x - 12, y - 12, w + 24, h + 24); 
+                
+                // Efek bayangan dalam jendela kayu menimpa foto
+                ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1;
+                ctx.strokeRect(x, y, w, h);
+
+            } else if (id === 'bluepink') {
+                // Warna stroke berubah tergantung sisi (kiri = Biru Muda, kanan = Pink Muda)
+                ctx.lineWidth = 5;
+                if (x < 500) { 
+                    ctx.strokeStyle = '#93C5FD'; // Biru Muda
+                } else {
+                    ctx.strokeStyle = '#F9A8D4'; // Pink Muda
+                }
+                if(ctx.roundRect) { 
+                    ctx.beginPath(); ctx.roundRect(x, y, w, h, 20); ctx.stroke(); 
+                    
+                    // Garis putih kecil di bagian dalam foto
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.roundRect(x+4, y+4, w-8, h-8, 16); ctx.stroke();
+                }
+
+            } else if (id === 'spotify') {
+                // TEMA IG POST MENGHIMPIT FOTO: Header
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(x, y, w, 45); // Nutup bagian atas foto
+                
+                // Profile Pic
+                ctx.beginPath(); ctx.arc(x + 25, y + 22, 12, 0, Math.PI*2);
+                ctx.fillStyle = '#e0e0e0'; ctx.fill();
+                
+                // Username
+                ctx.fillStyle = '#262626'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'left';
+                ctx.fillText('just.klik_', x + 45, y + 27);
+                
+                // Opsi (titik tiga)
+                ctx.fillStyle = '#262626'; ctx.font = 'bold 18px Arial';
+                ctx.fillText('⋮', x + w - 20, y + 28);
+                
+                // TEMA IG POST MENGHIMPIT FOTO: Footer
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(x, y + h - 45, w, 45); // Nutup bagian bawah foto
+                
+                // Icon (Heart, Comment, Send)
+                ctx.font = '22px Arial'; ctx.fillStyle = '#000';
+                ctx.fillText('♡', x + 15, y + h - 13);
+                ctx.fillText('💬', x + 55, y + h - 13);
+                ctx.fillText('✈️', x + 95, y + h - 13);
+                
+                // Titik Paging (Carousel)
+                ctx.fillStyle = '#0095f6';
+                ctx.beginPath(); ctx.arc(x + w/2, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#a8a8a8';
+                ctx.beginPath(); ctx.arc(x + w/2 + 10, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x + w/2 - 10, y + h - 22, 3, 0, Math.PI*2); ctx.fill();
+                
+                // Garis batas (Divider) bawah frame
+                ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(x, y + h + 15); ctx.lineTo(x + w, y + h + 15); ctx.stroke();
+
+            } else if (id === 'polaroid') {
+                ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.strokeRect(x-15, y-15, w+30, h+50);
+            } else if (id === 'film') {
+                ctx.fillStyle = '#111'; ctx.fillRect(x-25, y, 25, h); ctx.fillRect(x+w, y, 25, h);
+                ctx.fillStyle = '#fff';
+                for(let i=15; i<h; i+=40) {
+                    ctx.beginPath(); ctx.arc(x-12.5, y+i, 6, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(x+w+12.5, y+i, 6, 0, Math.PI*2); ctx.fill();
+                }
+            } else if (id === 'cyberpunk') {
+                ctx.strokeStyle = '#0ff'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+                ctx.strokeStyle = '#f0f'; ctx.lineWidth = 8;
+                const L = 30; 
+                ctx.beginPath(); ctx.moveTo(x+L, y); ctx.lineTo(x, y); ctx.lineTo(x, y+L); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x+w-L, y+h); ctx.lineTo(x+w, y+h); ctx.lineTo(x+w, y+h-L); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        async function generatePhotoGrid() {
+            const renderCanvas = document.getElementById('render-canvas');
+            const ctx = renderCanvas.getContext('2d');
+            
+            renderCanvas.width = layout.fW; renderCanvas.height = layout.fH;
+            previewCanvas.width = layout.fW; previewCanvas.height = layout.fH;
+            
+            drawBackgroundAndFooter(ctx, currentTheme.id, layout.fW, layout.fH);
+
+            for (let i = 0; i < photos.length; i++) {
+                const img = new Image(); img.src = photos[i];
+                await new Promise(res => { img.onload = res; });
+                
+                const col = i % 2; const row = Math.floor(i / 2);
+                const x = layout.paddingX + col * (layout.cW + layout.gapX);
+                const y = layout.paddingTop + row * (layout.cH + layout.gapY);
+                
+                if (currentTheme.id === 'wood') {
+                    ctx.fillStyle = '#fff'; ctx.fillRect(x - 12, y - 12, layout.cW + 24, layout.cH + 24);
+                } else if (currentTheme.id === 'polaroid') {
+                    ctx.fillStyle = '#fff'; ctx.fillRect(x - 15, y - 15, layout.cW + 30, layout.cH + 50);
+                }
+
+                const ratio = Math.max(layout.cW / img.width, layout.cH / img.height);
+                const dw = img.width * ratio; const dh = img.height * ratio;
+                const dx = x + (layout.cW - dw) / 2; const dy = y + (layout.cH - dh) / 2;
+                
+                ctx.save();
+                ctx.beginPath();
+                if (currentTheme.id === 'bluepink' && ctx.roundRect) { ctx.roundRect(x, y, layout.cW, layout.cH, 20); }
+                else { ctx.rect(x, y, layout.cW, layout.cH); }
+                ctx.clip();
+                ctx.drawImage(img, dx, dy, dw, dh);
+                ctx.restore();
+                
+                applyCanvaStyleFrame(ctx, currentTheme.id, x, y, layout.cW, layout.cH);
+            }
+
+            const previewCtx = previewCanvas.getContext('2d');
+            previewCtx.drawImage(renderCanvas, 0, 0);
+
+            const photoUrl = renderCanvas.toDataURL('image/jpeg', 1.0);
+            document.getElementById('btn-download-photo').onclick = () => {
+                const a = document.createElement('a'); a.href = photoUrl; a.download = `PhotoStrip_${Date.now()}.jpg`; a.click();
+            };
+        }
+
+        async function generateVideoGrid() {
+            const gridCanvas = document.createElement('canvas');
+            gridCanvas.width = layout.fW; gridCanvas.height = layout.fH;
+            const gCtx = gridCanvas.getContext('2d');
+            
+            const videoElements = [];
+            for (let i = 0; i < videoBlobs.length; i++) {
+                const v = document.createElement('video');
+                v.src = videoBlobs[i]; v.muted = true; v.loop = true; v.playsInline = true;
+                v.playbackRate = 0.6; 
+                await v.play().catch(e => console.log(e));
+                videoElements.push(v);
+            }
+
+            const canvasStream = gridCanvas.captureStream(30);
+            let mimeType = 'video/webm;codecs=vp9';
+            if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/mp4';
+
+            const gridRecorder = new MediaRecorder(canvasStream, { mimeType: mimeType });
+            const gridChunks = [];
+            gridRecorder.ondataavailable = (e) => { if (e.data.size > 0) gridChunks.push(e.data); };
+
+            gridRecorder.onstop = () => {
+                const blob = new Blob(gridChunks, { type: mimeType });
+                if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+                currentVideoUrl = URL.createObjectURL(blob);
+                
+                previewVideo.src = currentVideoUrl;
+                document.getElementById('processing-state').classList.add('hidden');
+                document.getElementById('final-state').classList.remove('hidden');
+                document.getElementById('final-state').classList.add('flex');
+                
+                togglePhoto.click();
+
+                document.getElementById('btn-download-video').onclick = () => {
+                    const a = document.createElement('a'); a.href = currentVideoUrl;
+                    a.download = `VideoStrip_${Date.now()}.${mimeType.includes('mp4')?'mp4':'webm'}`;
+                    a.click();
+                };
+                videoElements.forEach(v => { v.pause(); v.removeAttribute('src'); });
+            };
+
+            let isDrawing = true;
+            function drawVideoFrame() {
+                if (!isDrawing) return;
+                
+                drawBackgroundAndFooter(gCtx, currentTheme.id, layout.fW, layout.fH);
+
+                for (let i = 0; i < videoElements.length; i++) {
+                    const v = videoElements[i];
+                    const col = i % 2; const row = Math.floor(i / 2);
+                    const x = layout.paddingX + col * (layout.cW + layout.gapX);
+                    const y = layout.paddingTop + row * (layout.cH + layout.gapY);
+                    
+                    if (currentTheme.id === 'wood') {
+                        gCtx.fillStyle = '#fff'; gCtx.fillRect(x - 12, y - 12, layout.cW + 24, layout.cH + 24);
+                    } else if (currentTheme.id === 'polaroid') {
+                        gCtx.fillStyle = '#fff'; gCtx.fillRect(x - 15, y - 15, layout.cW + 30, layout.cH + 50);
+                    }
+
+                    gCtx.save();
+                    gCtx.beginPath();
+                    if (currentTheme.id === 'bluepink' && gCtx.roundRect) { gCtx.roundRect(x, y, layout.cW, layout.cH, 20); }
+                    else { gCtx.rect(x, y, layout.cW, layout.cH); }
+                    gCtx.clip();
+                    
+                    const ratio = Math.max(layout.cW / v.videoWidth, layout.cH / v.videoHeight);
+                    const dw = v.videoWidth * ratio; const dh = v.videoHeight * ratio;
+                    const dx = x + (layout.cW - dw) / 2; const dy = y + (layout.cH - dh) / 2;
+                    
+                    if (isFrontCamera) {
+                        gCtx.translate(x + layout.cW, 0); gCtx.scale(-1, 1);
+                        gCtx.drawImage(v, -(x) + dx, dy, dw, dh);
+                    } else {
+                        gCtx.drawImage(v, dx, dy, dw, dh);
+                    }
+                    gCtx.restore();
+                    
+                    applyCanvaStyleFrame(gCtx, currentTheme.id, x, y, layout.cW, layout.cH);
+                }
+                requestAnimationFrame(drawVideoFrame);
+            }
+
+            drawVideoFrame();
+            gridRecorder.start();
+            setTimeout(() => { gridRecorder.stop(); isDrawing = false; }, 5000);
+        }
+
+        async function reRenderResults() {
+            if (isRendering) return;
+            isRendering = true;
+            
+            themeContainer.classList.add('opacity-50', 'pointer-events-none');
+            document.getElementById('final-state').classList.add('hidden');
+            document.getElementById('final-state').classList.remove('flex');
+            document.getElementById('processing-state').classList.remove('hidden');
+
+            await generatePhotoGrid();
+            await generateVideoGrid();
+            
+            themeContainer.classList.remove('opacity-50', 'pointer-events-none');
+            isRendering = false;
+        }
+
+        document.getElementById('btn-restart').onclick = () => {
+            photos = []; 
+            videoBlobs.forEach(blob => URL.revokeObjectURL(blob)); 
+            videoBlobs = [];
+            if (currentVideoUrl) { URL.revokeObjectURL(currentVideoUrl); currentVideoUrl = null; }
+            
+            previewVideo.pause(); previewVideo.removeAttribute('src'); previewVideo.load();
+            currentPhotoIndex = 0; counterText.innerText = `Grid: 0 / ${maxPhotos}`;
+            
+            document.getElementById('view-result').classList.add('hidden');
+            document.getElementById('final-state').classList.add('hidden');
+            document.getElementById('final-state').classList.remove('flex');
+            document.getElementById('processing-state').classList.remove('hidden');
+            document.getElementById('view-camera').classList.remove('hidden');
+        };
+
+        window.onload = () => { renderThemes(); initCamera(); };
+    </script>
+</body>
+</html>
